@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Attack Pacer</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+    
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 50% -10%, #232941 0%, #11131C 55%);
+      color: #EEF0F7;
+      font-family: 'Inter', -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+      display: flex;
+      justify-content: center;
+    }
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+    input:focus, button:focus { outline: 2px solid #45D9B8; outline-offset: 2px; }
+    
+    .container { width: 100%; max-width: 440px; }
+    .header { margin-bottom: 22px; }
+    .sub-title { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.18em; color: #5C6280; margin-bottom: 6px; }
+    .main-title { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; margin: 0; }
+    
+    .card { background: #1A1E2B; border: 1px solid #2B3149; border-radius: 20px; padding: 20px; margin-bottom: 16px; position: relative; overflow: hidden; }
+    .card-inner { text-align: center; }
+    
+    .pace-status { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.12em; }
+    .pace-value { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 44px; line-height: 1.05; word-break: keep-all; }
+    .pace-desc { color: #8B92AC; font-size: 13px; margin-top: 8px; }
+    
+    .form-group { display: flex; flex-direction: column; gap: 16px; }
+    label { font-size: 12px; color: #8B92AC; display: block; margin-bottom: 6px; }
+    
+    input[type="text"], input[type="number"], input[type="datetime-local"] {
+      width: 100%; background: #232941; border: 1px solid #2B3149; border-radius: 10px;
+      padding: 10px 12px; color: #EEF0F7; font-size: 15px; color-scheme: dark;
+    }
+    
+    .btn-row { display: flex; gap: 8px; }
+    .range-row { display: flex; align-items: center; gap: 8px; }
+    .range-row input { flex: 1; min-width: 0; text-align: center; }
+    .range-separator { color: #8B92AC; font-size: 18px; font-weight: 700; }
+    .btn-step { width: 44px; background: #232941; border: 1px solid #2B3149; border-radius: 10px; color: #EEF0F7; font-size: 18px; cursor: pointer; }
+    
+    .btn-action {
+      width: 100%; margin-top: 4px; background: linear-gradient(180deg, #45D9B8, #2FBFA0);
+      border: none; border-radius: 12px; padding: 14px 16px; color: #0B1712; font-weight: 700; font-size: 16px; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(69, 217, 184, 0.2);
+    }
+    
+    .lap-box { background: #232941; padding: 10px 12px; border-radius: 10px; }
+    .lap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .lap-val { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; margin-top: 2px; }
+    
+    .reset-link { background: none; border: none; color: #5C6280; font-size: 11px; cursor: pointer; text-decoration: underline; }
+
+    /* Progress Grid */
+
+    #timingModeBtn.excluded {
+      background: #151823;
+      color: #8B92AC;
+      border-color: #39415C;
+    }
+    .range-grid-wrap {
+      background: #232941;
+      border: 1px solid #2B3149;
+      border-radius: 14px;
+      padding: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .range-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .range-summary-main {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .range-summary-sub {
+      font-size: 11px;
+      color: #8B92AC;
+      white-space: nowrap;
+    }
+    .range-progress {
+      height: 5px;
+      background: #151823;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .range-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #45D9B8;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .range-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+      gap: 6px;
+    }
+    .range-cell {
+      min-height: 42px;
+      border: 1px solid #39415C;
+      border-radius: 8px;
+      background: #2B3149;
+      color: #EEF0F7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .range-cell:hover {
+      border-color: #45D9B8;
+      transform: translateY(-1px);
+    }
+    .range-cell.done {
+      background: #151823;
+      border-color: #202536;
+      color: #555C72;
+      opacity: 0.72;
+    }
+    .range-cell.done:hover {
+      border-color: #39415C;
+      transform: none;
+    }
+    .range-empty {
+      text-align: center;
+      color: #5C6280;
+      font-size: 12px;
+      padding: 14px 4px;
+    }
+
+
+    /* Prevent native form controls (especially datetime-local) from
+       overflowing rounded cards on narrow screens. */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    input, button, select, textarea {
+      max-width: 100%;
+    }
+    input[type="datetime-local"] {
+      width: 100%;
+      min-width: 0;
+      display: block;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .form-grid > div {
+      min-width: 0;
+    }
+
+
+    .form-group > div {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .form-group input {
+      display: block;
+      width: 100%;
+      min-width: 0 !important;
+      max-width: 100%;
+    }
+    .form-group input[type="datetime-local"] {
+      padding-right: 8px;
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: clip;
+    }
+    .datetime-field {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+
+
+    /* Center the visible datetime value while keeping the native picker
+       control usable and visually balanced. */
+    .datetime-field {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .datetime-field input[type="datetime-local"] {
+      text-align: center;
+      text-align-last: center;
+      padding-left: 10px;
+      padding-right: 10px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .datetime-field input[type="datetime-local"]::-webkit-datetime-edit {
+      text-align: center;
+    }
+    .datetime-field input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
+      justify-content: center;
+      text-align: center;
+    }
+    .datetime-field input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      margin-left: 6px;
+      flex-shrink: 0;
+    }
+
+
+    /* Final vertical alignment for the native datetime control. */
+    .datetime-field {
+      height: 44px;
+      align-items: stretch;
+    }
+    .datetime-field input[type="datetime-local"] {
+      height: 44px;
+      min-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+      line-height: 44px;
+      vertical-align: middle;
+    }
+    .datetime-field input[type="datetime-local"]::-webkit-datetime-edit,
+    .datetime-field input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
+      line-height: 44px;
+      height: 44px;
+      align-items: center;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="sub-title">TIME ATTACK · SMART PACER</div>
+      <h1 class="main-title">한 개당 몇 분?</h1>
+    </div>
+
+    <!-- Main Display Card -->
+    <div class="card" id="mainCard">
+      <div class="card-inner" id="mainDisplay"></div>
+    </div>
+
+    <!-- Lap Time / Actual Pace Section -->
+    <div class="card" id="lapCard" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <span style="font-size: 12px; font-weight: 700; color: #4D94FF;">⚡ 내 실제 페이스 & 예상 완료</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button class="reset-link" id="undoCompleteBtn" style="color:#F2A93B;">↩ 마지막 완료 취소</button>
+          <button class="reset-link" id="resetLapBtn">측정 리셋</button>
+        </div>
+      </div>
+      <div id="lapContent"></div>
+    </div>
+
+    <!-- Remaining Target Time -->
+    <div class="card" id="timerCard" style="display: none; padding: 12px 16px; background: #232941;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline;">
+        <span style="font-size: 13px; color: #8B92AC;">마감까지 남은 시간</span>
+        <span id="targetCountdown" style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700;">—</span>
+      </div>
+    </div>
+
+
+
+    <!-- Timing Mode -->
+    <div class="card" style="padding:12px 14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;">풀이 시간 기록</div>
+          <div id="timingModeDesc" style="font-size:11px;color:#8B92AC;margin-top:3px;">
+            네모칸을 누르면 풀이 시간이 기록됩니다.
+          </div>
+        </div>
+        <button type="button" id="timingModeBtn" class="btn" style="min-width:118px;">기록 중</button>
+      </div>
+    </div>
+
+    <!-- Range Progress Grid -->
+    <div class="card" id="rangeGridCard" style="display: none; padding: 14px;">
+      <div class="range-grid-wrap">
+        <div class="range-summary">
+          <span class="range-summary-main" id="rangeSummaryMain">진행 상황</span>
+          <span class="range-summary-sub" id="rangeSummarySub">—</span>
+        </div>
+        <div class="range-progress">
+          <div class="range-progress-bar" id="rangeProgressBar"></div>
+        </div>
+        <div class="range-grid" id="rangeGrid"></div>
+      </div>
+    </div>
+
+    <!-- Form Controls -->
+    <div class="card">
+      <div class="form-group">
+        <div>
+          <label>목표 날짜 · 시간</label>
+          <div class="datetime-field"><input type="datetime-local" id="targetInput" /></div>
+        </div>
+        <div>
+          <label>범위 (선택)</label>
+          <div class="range-row">
+            <input type="number" id="rangeStartInput" min="0" step="1" placeholder="시작" inputmode="numeric" />
+            <span class="range-separator">~</span>
+            <input type="number" id="rangeEndInput" min="0" step="1" placeholder="끝" inputmode="numeric" />
+          </div>
+          <div id="rangeHint" style="font-size: 11px; color: #5C6280; margin-top: 6px;">
+            시작과 끝 번호를 모두 포함해서 자동 계산해요.
+          </div>
+        </div>
+        <div>
+          <label>남은 개수</label>
+          <div class="btn-row">
+            <button class="btn-step" id="decBtn">−</button>
+            <input type="number" id="remainingInput" min="0" placeholder="예: 20" style="text-align: center;" />
+            <button class="btn-step" id="incBtn">+</button>
+          </div>
+          <div id="remainingHint" style="font-size: 11px; color: #45D9B8; text-align: center; margin-top: 6px;"></div>
+        </div>
+        <div>
+          <label>단위</label>
+          <input type="text" id="unitInput" value="문제" />
+        </div>
+        <button class="btn-action" id="completeBtn" style="display: none;">1개 완료 ✓</button>
+      </div>
+    </div>
+
+    <div style="text-align: center; font-size: 11px; color: #5C6280; margin-top: 14px;">이 기기에 자동 저장됨</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "pacer:vanilla_config";
+    let state = {
+      targetDateTime: "",
+      remaining: "",
+      unitLabel: "문제",
+      rangeStart: "",
+      rangeEnd: "",
+      lapTimes: [],
+      lastClickTime: null,
+      completedItems: [],
+      completionHistory: [],
+      timingExcluded: false
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) state = { ...state, ...JSON.parse(saved) };
+      } catch(e) {}
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+    }
+
+    function formatDuration(ms) {
+      if (ms <= 0) return { full: "0초" };
+      const totalSeconds = Math.floor(ms / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      let full = "";
+      if (days > 0) full += `${days}일 `;
+      if (days > 0 || hours > 0) full += `${hours}시간 `;
+      if (days === 0 && (hours > 0 || minutes > 0)) full += `${minutes}분 `;
+      if (days === 0 && hours === 0) full += `${seconds}초`;
+      return { full: full.trim() };
+    }
+
+    function formatClockTime(date) {
+      if (!date || isNaN(date)) return "—";
+      const hours = date.getHours();
+      const minutes = date.getMinutes();
+      const ampm = hours >= 12 ? "오후" : "오전";
+      const formattedHours = hours % 12 || 12;
+      const formattedMinutes = String(minutes).padStart(2, "0");
+      return `${ampm} ${formattedHours}:${formattedMinutes}`;
+    }
+
+    function updateRangeCalculation() {
+      const startInput = document.getElementById("rangeStartInput");
+      const endInput = document.getElementById("rangeEndInput");
+      const remainingInput = document.getElementById("remainingInput");
+      const hint = document.getElementById("rangeHint");
+      const remainingHint = document.getElementById("remainingHint");
+      const startValue = String(startInput.value).trim();
+      const endValue = String(endInput.value).trim();
+      const unit = state.unitLabel.trim() || "개";
+
+      if (startValue === "" && endValue === "") {
+        hint.innerText = "시작과 끝 번호를 모두 포함해서 자동 계산해요.";
+        hint.style.color = "#5C6280";
+        remainingHint.innerText = "";
+        return;
+      }
+
+      const start = Number(startValue);
+      const end = Number(endValue);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
+        hint.innerText = "시작 번호와 끝 번호를 올바르게 입력해 주세요.";
+        hint.style.color = "#FF5D6C";
+        remainingHint.innerText = "";
+        return;
+      }
+
+      const count = end - start + 1;
+      state.remaining = String(count);
+      remainingInput.value = state.remaining;
+      hint.innerText = `${end} - ${start} + 1 = ${count}`;
+      hint.style.color = "#45D9B8";
+      remainingHint.innerText = `현재 범위 기준 ${count}${unit} 남음`;
+    }
+
+
+    function getRangeStart() {
+      const n = Number(state.rangeStart);
+      return Number.isInteger(n) && n >= 0 ? n : null;
+    }
+
+    function getRangeEnd() {
+      const n = Number(state.rangeEnd);
+      return Number.isInteger(n) && n >= 0 ? n : null;
+    }
+
+    function getRangeNumbers() {
+      const start = getRangeStart();
+      const end = getRangeEnd();
+      if (start === null || end === null || end < start) return [];
+      const count = end - start + 1;
+      // Avoid rendering an accidentally enormous grid.
+      if (count > 5000) return [];
+      return Array.from({ length: count }, (_, i) => start + i);
+    }
+
+    function syncRemainingFromGrid() {
+      const numbers = getRangeNumbers();
+      if (!numbers.length) return;
+      const done = new Set((state.completedItems || []).map(Number));
+      state.remaining = String(numbers.length - numbers.filter(n => done.has(n)).length);
+    }
+
+    function renderRangeGrid() {
+      const card = document.getElementById("rangeGridCard");
+      const grid = document.getElementById("rangeGrid");
+      const main = document.getElementById("rangeSummaryMain");
+      const sub = document.getElementById("rangeSummarySub");
+      const bar = document.getElementById("rangeProgressBar");
+      if (!card || !grid) return;
+
+      const start = getRangeStart();
+      const end = getRangeEnd();
+      const numbers = getRangeNumbers();
+
+      if (start === null || end === null || end < start) {
+        card.style.display = "none";
+        return;
+      }
+
+      card.style.display = "block";
+
+      if (!numbers.length) {
+        grid.innerHTML = `<div class="range-empty">범위가 너무 크거나 올바르지 않습니다.</div>`;
+        main.innerText = "진행 상황";
+        sub.innerText = "범위를 확인해 주세요";
+        bar.style.width = "0%";
+        return;
+      }
+
+      const valid = new Set(numbers);
+      state.completedItems = (state.completedItems || []).map(Number).filter(n => valid.has(n));
+      const done = new Set(state.completedItems);
+      const completedCount = numbers.filter(n => done.has(n)).length;
+      const remainingCount = numbers.length - completedCount;
+      const pct = numbers.length ? (completedCount / numbers.length) * 100 : 0;
+
+      main.innerText = `${start} ~ ${end}`;
+      sub.innerText = `${numbers.length}개 중 ${completedCount}개 완료 · ${remainingCount}개 남음`;
+      bar.style.width = `${pct}%`;
+
+      grid.innerHTML = numbers.map(n => `
+        <button type="button" class="range-cell ${done.has(n) ? "done" : ""}" data-range-number="${n}" aria-pressed="${done.has(n)}">${n}</button>
+      `).join("");
+
+      grid.querySelectorAll(".range-cell").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const n = Number(btn.dataset.rangeNumber);
+          const current = new Set((state.completedItems || []).map(Number));
+          const wasCompleted = current.has(n);
+
+          if (wasCompleted) {
+            // Undoing a grid status never creates timing data.
+            current.delete(n);
+          } else {
+            current.add(n);
+
+            // In "기록 제외" mode, the wall clock keeps running, but this
+            // completion does not create a lap and does not move the timing
+            // anchor. Therefore excluded work cannot distort the average.
+            if (!state.timingExcluded) {
+              const nowMs = Date.now();
+              let addedLap = null;
+              const previousLastClickTime = state.lastClickTime;
+
+              if (state.lastClickTime) {
+                const elapsed = nowMs - state.lastClickTime;
+                if (elapsed > 0 && elapsed < 10800000) {
+                  state.lapTimes = [...state.lapTimes.slice(-19), elapsed];
+                  addedLap = elapsed;
+                }
+              }
+              state.lastClickTime = nowMs;
+
+              state.completionHistory = [
+                ...(state.completionHistory || []),
+                {
+                  number: n,
+                  addedLap,
+                  previousLastClickTime,
+                  timestamp: nowMs
+                }
+              ].slice(-100);
+            }
+          }
+
+          state.completedItems = Array.from(current).sort((a, b) => a - b);
+          syncRemainingFromGrid();
+          remainingInput.value = state.remaining;
+          saveState();
+          updateUI();
+        });
+      });
+    }
+
+
+    function renderTimingMode() {
+      const btn = document.getElementById("timingModeBtn");
+      const desc = document.getElementById("timingModeDesc");
+      if (!btn || !desc) return;
+
+      if (state.timingExcluded) {
+        btn.textContent = "기록 제외";
+        btn.classList.add("excluded");
+        desc.textContent = "시간은 계속 흐르지만, 네모칸 완료는 풀이 시간 기록에 포함되지 않습니다.";
+      } else {
+        btn.textContent = "기록 중";
+        btn.classList.remove("excluded");
+        desc.textContent = "네모칸을 누르면 풀이 시간이 기록됩니다.";
+      }
+    }
+
+    function updateUI() {
+      // The grid is the source of truth when a range is active.
+      // Clicking a cell changes completedItems, which immediately changes
+      // state.remaining and therefore the expected pace.
+      if (getRangeNumbers().length) {
+        syncRemainingFromGrid();
+        const remainingInputEl = document.getElementById("remainingInput");
+        if (remainingInputEl) remainingInputEl.value = state.remaining;
+      }
+
+      const now = new Date();
+      const target = state.targetDateTime ? new Date(state.targetDateTime) : null;
+
+      // Recalculate remaining from the grid before calculating pace.
+      if (getRangeNumbers().length) syncRemainingFromGrid();
+
+      const countNum = state.remaining === "" ? null : Number(state.remaining);
+      const hasValidCount = countNum !== null && countNum > 0 && !isNaN(countNum);
+      const isConfigured = !!state.targetDateTime && hasValidCount;
+      const msLeft = target ? target.getTime() - now.getTime() : null;
+      const isOver = target && msLeft !== null && msLeft <= 0;
+      const isDone = countNum === 0;
+      const unit = state.unitLabel.trim() || "개";
+
+      // 0. Timing mode + Range Progress Grid
+      renderTimingMode();
+      renderRangeGrid();
+
+      // 1. Main Display Card
+      const displayEl = document.getElementById("mainDisplay");
+      if (!isConfigured) {
+        displayEl.innerHTML = `<div style="color: #8B92AC; padding: 18px 0; font-size: 15px;">목표 시각과 남은 개수를 입력하면<br>목표 페이스와 예상 완료 시각을 분석해 드려요</div>`;
+      } else if (isDone) {
+        displayEl.innerHTML = `<div style="font-size: 32px; font-weight: 700; color: #45D9B8;">🎉 완료!</div><div style="color: #8B92AC; margin-top: 6px;">남은 ${unit}가 없어요</div>`;
+      } else if (isOver) {
+        displayEl.innerHTML = `<div style="font-size: 28px; font-weight: 700; color: #FF5D6C;">마감 시간 초과</div><div style="color: #8B92AC; margin-top: 6px;">남은 ${unit}: ${countNum}개</div>`;
+      } else {
+        const paceMs = msLeft / countNum;
+        const minutes = paceMs / 60000;
+        let color = "#45D9B8", label = "여유";
+        if (minutes < 1) { color = "#FF5D6C"; label = "초비상"; }
+        else if (minutes < 5) { color = "#FF5D6C"; label = "위험"; }
+        else if (minutes < 15) { color = "#F2A93B"; label = "타이트"; }
+
+        displayEl.innerHTML = `
+          <div class="pace-status" style="color: ${color};">목표 페이스 [${label.toUpperCase()}]</div>
+          <div class="pace-value" style="color: ${color};">${formatDuration(paceMs).full}</div>
+          <div class="pace-desc">${unit} 1개당 허용 시간 · 현재 남은 ${countNum}${unit}</div>
+        `;
+      }
+
+      // 2. Lap / Real Pace
+      const lapCard = document.getElementById("lapCard");
+      const lapContent = document.getElementById("lapContent");
+      if (hasValidCount && !isDone && !isOver) {
+        lapCard.style.display = "block";
+        if (state.lapTimes.length === 0) {
+          lapContent.innerHTML = `<div style="font-size: 13px; color: #8B92AC; text-align: center; padding: 12px 0; background: #232941; border-radius: 12px;">아래 <b>'1${unit} 완료 ✓'</b>를 두 번 이상 누르면<br>실제 풀이 속도가 측정됩니다.</div>`;
+        } else {
+          const lastLapMs = state.lapTimes[state.lapTimes.length - 1];
+          const avgLapMs = state.lapTimes.reduce((a, b) => a + b, 0) / state.lapTimes.length;
+          const estFinishDate = new Date(now.getTime() + (avgLapMs * countNum));
+          
+          lapContent.innerHTML = `
+            <div class="lap-grid">
+              <div class="lap-box"><div style="font-size:11px;color:#8B92AC;">최근 푼 시간</div><div class="lap-val">${formatDuration(lastLapMs).full}</div></div>
+              <div class="lap-box"><div style="font-size:11px;color:#8B92AC;">평균 속도</div><div class="lap-val" style="color:#4D94FF;">${formatDuration(avgLapMs).full} / 개</div></div>
+            </div>
+            <div class="lap-box" style="border: 1px solid #2B3149;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                <span style="font-size:12px;color:#8B92AC;">이 페이스대로라면</span>
+                <span style="font-size:17px;font-weight:700;color:#45D9B8;">${formatClockTime(estFinishDate)} 완료 예상</span>
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        lapCard.style.display = "none";
+      }
+
+      // 3. Countdown
+      const timerCard = document.getElementById("timerCard");
+      if (target && !isOver) {
+        timerCard.style.display = "block";
+        document.getElementById("targetCountdown").innerText = formatDuration(msLeft).full;
+      } else {
+        timerCard.style.display = "none";
+      }
+
+      // 4. Action Button
+      const completeBtn = document.getElementById("completeBtn");
+      if (hasValidCount && !isOver && !isDone) {
+        completeBtn.style.display = "block";
+        completeBtn.innerText = `1${unit} 완료 ✓`;
+      } else {
+        completeBtn.style.display = "none";
+      }
+    }
+
+    // Setup Event Listeners
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+
+      if (!Array.isArray(state.completedItems)) state.completedItems = [];
+      if (!Array.isArray(state.completionHistory)) state.completionHistory = [];
+      if (typeof state.timingExcluded !== "boolean") state.timingExcluded = false;
+      if (getRangeNumbers().length) syncRemainingFromGrid();
+
+      const targetInput = document.getElementById("targetInput");
+      const remainingInput = document.getElementById("remainingInput");
+      const rangeStartInput = document.getElementById("rangeStartInput");
+      const rangeEndInput = document.getElementById("rangeEndInput");
+      const unitInput = document.getElementById("unitInput");
+
+      targetInput.value = state.targetDateTime;
+      remainingInput.value = state.remaining;
+      unitInput.value = state.unitLabel;
+      rangeStartInput.value = state.rangeStart || "";
+      rangeEndInput.value = state.rangeEnd || "";
+
+      targetInput.addEventListener("change", (e) => { state.targetDateTime = e.target.value; saveState(); updateUI(); });
+      remainingInput.addEventListener("input", (e) => {
+        state.remaining = e.target.value;
+        const numbers = getRangeNumbers();
+        if (numbers.length) {
+          // Keep the grid as the source of truth when a range is active.
+          syncRemainingFromGrid();
+          remainingInput.value = state.remaining;
+        }
+        saveState();
+        updateUI();
+      });
+      const onRangeInput = () => {
+        state.rangeStart = rangeStartInput.value;
+        state.rangeEnd = rangeEndInput.value;
+        updateRangeCalculation();
+        saveState();
+        updateUI();
+      };
+      rangeStartInput.addEventListener("input", onRangeInput);
+      rangeEndInput.addEventListener("input", onRangeInput);
+      unitInput.addEventListener("input", (e) => {
+        state.unitLabel = e.target.value;
+        updateRangeCalculation();
+        saveState();
+        updateUI();
+      });
+
+      document.getElementById("decBtn").addEventListener("click", () => {
+        const n = Number(state.remaining);
+        if (!isNaN(n) && n > 0) {
+          state.remaining = String(n - 1);
+          remainingInput.value = state.remaining;
+          saveState();
+          updateUI();
+        }
+      });
+
+      document.getElementById("incBtn").addEventListener("click", () => {
+        const n = Number(state.remaining) || 0;
+        state.remaining = String(n + 1); remainingInput.value = state.remaining; saveState(); updateUI();
+      });
+
+      document.getElementById("completeBtn").addEventListener("click", () => {
+        const nowMs = Date.now();
+
+        // Always measure the time between presses, just like the original app.
+        if (state.lastClickTime) {
+          const elapsed = nowMs - state.lastClickTime;
+          if (elapsed > 0 && elapsed < 10800000) {
+            state.lapTimes = [...state.lapTimes.slice(-19), elapsed];
+          }
+        }
+        state.lastClickTime = nowMs;
+
+        const numbers = getRangeNumbers();
+        if (numbers.length) {
+          // With a range active, the button completes the next uncompleted
+          // number in order and keeps the grid in sync.
+          const done = new Set((state.completedItems || []).map(Number));
+          const next = numbers.find(n => !done.has(n));
+          if (next !== undefined) {
+            done.add(next);
+
+            state.completionHistory = state.completionHistory || [];
+            state.completionHistory.push({
+              number: next,
+              addedLap: state.lastClickTime ? (
+                (nowMs - state.lastClickTime > 0 && nowMs - state.lastClickTime < 10800000)
+                  ? nowMs - state.lastClickTime
+                  : null
+              ) : null,
+              previousLastClickTime: state.lastClickTime,
+              timestamp: nowMs
+            });
+            state.completionHistory = state.completionHistory.slice(-100);
+
+            if (state.lastClickTime) {
+              const elapsed = nowMs - state.lastClickTime;
+              if (elapsed > 0 && elapsed < 10800000) {
+                state.lapTimes = [...state.lapTimes.slice(-19), elapsed];
+              }
+            }
+
+            state.lastClickTime = nowMs;
+            state.completedItems = Array.from(done).sort((a, b) => a - b);
+          }
+          syncRemainingFromGrid();
+        } else {
+          // Without a range, preserve the original manual countdown behavior.
+          const n = Number(state.remaining);
+          if (!isNaN(n) && n > 0) {
+            state.remaining = String(n - 1);
+            remainingInput.value = state.remaining;
+          }
+        }
+
+        saveState();
+        updateUI();
+      });
+
+      document.getElementById("timingModeBtn").addEventListener("click", () => {
+        state.timingExcluded = !state.timingExcluded;
+        saveState();
+        updateUI();
+      });
+
+      document.getElementById("undoCompleteBtn").addEventListener("click", () => {
+        const history = state.completionHistory || [];
+        if (!history.length) return;
+
+        const event = history.pop();
+        const n = Number(event.number);
+
+        // Remove the most recently completed item.
+        const current = new Set((state.completedItems || []).map(Number));
+        current.delete(n);
+        state.completedItems = Array.from(current).sort((a, b) => a - b);
+
+        // Remove exactly the lap generated by this completion, if any.
+        if (event.addedLap !== null && event.addedLap !== undefined) {
+          const laps = state.lapTimes || [];
+          const idx = laps.lastIndexOf(event.addedLap);
+          if (idx >= 0) laps.splice(idx, 1);
+          state.lapTimes = laps;
+        }
+
+        // Restore the timing anchor from immediately before that completion.
+        state.lastClickTime = event.previousLastClickTime ?? null;
+
+        syncRemainingFromGrid();
+        remainingInput.value = state.remaining;
+        saveState();
+        updateUI();
+      });
+
+      document.getElementById("resetLapBtn").addEventListener("click", () => {
+        state.lapTimes = []; state.lastClickTime = null; state.completionHistory = []; saveState(); updateUI();
+      });
+
+      updateRangeCalculation();
+      updateRangeCalculation();
+      setInterval(updateUI, 1000);
+      updateUI();
+    });
+  </script>
+</body>
+</html>
